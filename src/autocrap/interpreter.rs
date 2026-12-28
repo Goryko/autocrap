@@ -439,10 +439,8 @@ impl CtrlLogic for RelativeLogic {
         if num != ctrl_in_num {
             return None;
         }
-        if val != 0x01 && val != 0x7f {
-            return None;
-        }
-        let delta: i8 = if val == 0x01 { 1 as i8 } else { -1 as i8 };
+
+        let delta: i8 = if val >= 0x01 && val < 0x40 { 1 as i8 } else { -1 as i8 };
         //accelleration scaling based on time since last rotation
         let now = Instant::now();
         let scale = if let Some(previous) = self.rotate_time.replace(now) {

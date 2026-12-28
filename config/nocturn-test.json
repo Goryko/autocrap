@@ -42,7 +42,7 @@
         "name": "button{i}",
         "ctrl_in_num": 112,
         "ctrl_out_num": 112,
-        "ctrl_kind": {"OnOff": {"mode": "Raw"}},
+        "ctrl_kind": {"OnOff": {"mode": "Toggle"}},
         "midi": {
           "channel": 0,
           "kind": "Cc",
