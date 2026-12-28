@@ -15,7 +15,7 @@
         "name": "knob{i}",
         "ctrl_in_num": 64,
         "ctrl_out_num": 64,
-        "ctrl_kind": {"Relative": {"mode": "Raw"}},
+        "ctrl_kind": {"Relative": {"mode": "Accelerate"}},
         "midi": {
           "channel": 0,
           "kind": "Cc",
@@ -74,7 +74,7 @@
       "name": "speedDial",
       "ctrl_in_num": 74,
       "ctrl_out_num": 80,
-      "ctrl_kind": {"Relative": {"mode": "Accumulate"}},
+      "ctrl_kind": {"Relative": {"mode": "Accelerate"}},
       "midi": {
         "channel": 0,
         "kind": "Cc",

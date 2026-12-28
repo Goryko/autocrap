@@ -358,7 +358,8 @@ pub struct RelativeLogic {
     midi: Option<MidiSpec>,
     osc_addr: String,
     state: u8,
-    rotate_time: Option<Instant>
+    rotate_time: Option<Instant>,
+    avg_interval_ms: Option<f32>,
 }
 
 impl RelativeLogic {
@@ -425,7 +426,8 @@ impl CtrlLogic for RelativeLogic {
             midi: mapping.midi,
             osc_addr: mapping.osc_addr(),
             state: 0x00,
-            rotate_time: None
+            rotate_time: None,
+            avg_interval_ms: None,
         }))
     }
 
@@ -441,8 +443,33 @@ impl CtrlLogic for RelativeLogic {
             return None;
         }
         let delta: i8 = if val == 0x01 { 1 as i8 } else { -1 as i8 };
-        self.rotate_time = Some(Instant::now());
-        dbg!(num,val,delta);
+        //accelleration scaling based on time since last rotation
+        let now = Instant::now();
+        let scale = if let Some(previous) = self.rotate_time.replace(now) {
+            let interval_ms = now.duration_since(previous).as_secs_f32() * 1000.0;
+
+            if interval_ms > 300.0 {
+                self.avg_interval_ms = None;
+                1.0
+            } else {
+                let avg = match self.avg_interval_ms {
+                    Some(old) => old * 0.8 + interval_ms * 0.2,
+                    None => interval_ms,
+                };
+                self.avg_interval_ms = Some(avg);
+                (100.0 / avg.max(1.0)).clamp(1.0, 6.0)
+            }
+        } else {
+            1.0
+        };
+        let scaled_delta = (delta as f32 * scale).round().clamp(-63.0, 63.0) as i8;
+        let osc_delta = (delta as f32 * scale).clamp(-63.0, 63.0) as f32;
+        let midi_delta = if scaled_delta < 0 {
+            (128i16 + scaled_delta as i16) as u8
+        } else {
+            scaled_delta as u8
+        };
+        //dbg!(scale,scaled_delta, midi_delta, osc_delta);
         let response = match self.mode {
             RelativeMode::Raw => Response {
                 ctrl: None,
@@ -461,13 +488,20 @@ impl CtrlLogic for RelativeLogic {
             RelativeMode::Accumulate => {
                 self.update(self.state.saturating_add_signed(delta).min(127))
             },
-            // Todo: implement acceleration mode
-            RelativeMode::Accelerate => {
-                OscResponse {
+            RelativeMode::Accelerate => Response {
+                ctrl: None,
+                osc: Some(OscResponse {
                     addr: self.osc_addr.clone(),
-                    args: vec![OscType::Float(delta as f32)]
-                }.into()
-            }
+                    args: vec![OscType::Float(osc_delta as f32)],
+                }),
+                midi: self.midi.map(|midi| MidiResponse {
+                    data: vec![
+                        0b10110000 | midi.channel,
+                        midi.num,
+                        midi_delta,
+                    ],
+                }),
+            },
         };
 
         Some(response)
