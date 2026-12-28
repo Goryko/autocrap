@@ -1,5 +1,6 @@
 use log::{warn, info};
 use rosc::{OscMessage, OscType};
+use std::time::{Instant};
 
 use super::config::{Config, CtrlKind, Mapping, MidiKind, MidiSpec, OnOffMode, RelativeMode};
 
@@ -97,7 +98,8 @@ pub struct OnOffLogic {
     ctrl_out_num: Option<u8>,
     midi: Option<MidiSpec>,
     osc_addr: String,
-    state: bool
+    state: bool,
+    press_time: Option<Instant>
 }
 
 impl OnOffLogic {
@@ -149,7 +151,8 @@ impl CtrlLogic for OnOffLogic {
             ctrl_out_num: mapping.ctrl_out_num,
             midi: mapping.midi,
             osc_addr: mapping.osc_addr(),
-            state: false
+            state: false,
+            press_time: None
         }))
     }
 
@@ -183,6 +186,29 @@ impl CtrlLogic for OnOffLogic {
                     send_ctrl = false;
                     send_osc = false;
                 }
+            },
+            OnOffMode::LongPressRelease => {
+                if pressed {
+                    self.press_time = Some(std::time::Instant::now());
+                    return Some(Response::new());
+                } else if let Some(start_time) = self.press_time.take() {
+                    if start_time.elapsed() >= std::time::Duration::from_millis(500) {
+                        new_state = !self.state;
+                    } else { return Some(Response::new()); }
+                } else { return Some(Response::new()); }
+            },
+            OnOffMode::ShortTouch => {
+                if pressed {
+                    self.press_time = Some(std::time::Instant::now());
+                    return Some(Response::new());
+                } else if let Some(start_time) = self.press_time.take() {
+                    if start_time.elapsed() >= std::time::Duration::from_millis(500) {
+                        return Some(Response::new())
+                    } else { 
+                        new_state = true;
+                        remember = false;
+                     }
+                } else { return Some(Response::new()); }
             }
         }
 
@@ -331,7 +357,8 @@ pub struct RelativeLogic {
     ctrl_out_num: Option<u8>,
     midi: Option<MidiSpec>,
     osc_addr: String,
-    state: u8
+    state: u8,
+    rotate_time: Option<Instant>
 }
 
 impl RelativeLogic {
@@ -397,7 +424,8 @@ impl CtrlLogic for RelativeLogic {
             ctrl_out_num: mapping.ctrl_out_num,
             midi: mapping.midi,
             osc_addr: mapping.osc_addr(),
-            state: 0x00
+            state: 0x00,
+            rotate_time: None
         }))
     }
 
@@ -409,17 +437,36 @@ impl CtrlLogic for RelativeLogic {
         if num != ctrl_in_num {
             return None;
         }
-
-        let delta: i8 = if val < 0x40 { val as i8 } else { val as i8 + i8::MIN };
+        if val != 0x01 && val != 0x7f {
+            return None;
+        }
+        let delta: i8 = if val == 0x01 { 1 as i8 } else { -1 as i8 };
+        self.rotate_time = Some(Instant::now());
+        dbg!(num,val,delta);
         let response = match self.mode {
-            RelativeMode::Raw => {
+            RelativeMode::Raw => Response {
+                ctrl: None,
+                osc: Some(OscResponse {
+                    addr: self.osc_addr.clone(),
+                    args: vec![OscType::Float(delta as f32)],
+                }),
+                midi: self.midi.map(|midi| MidiResponse {
+                    data: vec![
+                        0b10110000 | midi.channel,
+                        midi.num,
+                        val, // preserve the controller's raw relative encoding
+                    ],
+                }),
+            },
+            RelativeMode::Accumulate => {
+                self.update(self.state.saturating_add_signed(delta).min(127))
+            },
+            // Todo: implement acceleration mode
+            RelativeMode::Accelerate => {
                 OscResponse {
                     addr: self.osc_addr.clone(),
                     args: vec![OscType::Float(delta as f32)]
                 }.into()
-            },
-            RelativeMode::Accumulate => {
-                self.update(self.state.saturating_add_signed(delta).min(127))
             }
         };
 

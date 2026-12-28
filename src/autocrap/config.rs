@@ -6,13 +6,16 @@ use serde::{Serialize, Deserialize};
 pub enum OnOffMode {
     Raw,
     Momentary,
-    Toggle
+    Toggle,
+    LongPressRelease,
+    ShortTouch
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum RelativeMode {
     Raw,
-    Accumulate
+    Accumulate,
+    Accelerate
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

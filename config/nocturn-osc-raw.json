@@ -16,7 +16,7 @@
         "ctrl_in_num": 64,
         "ctrl_out_num": 64,
         "midi_num": 0,
-        "ctrl_kind": {"Relative": {"mode": "Raw"}},
+        "ctrl_kind": {"Relative": {"mode": "Accelerate"}},
         "midi_kind": "Cc"
       }
     }},
@@ -26,7 +26,7 @@
         "name": "knobTouch{i}",
         "ctrl_in_num": 96,
         "midi_num": 0,
-        "ctrl_kind": {"OnOff": {"mode": "Momentary"}},
+        "ctrl_kind": {"OnOff": {"mode": "ShortTouch"}},
         "midi_kind": "Cc"
       }
     }},
@@ -68,6 +68,13 @@
       "ctrl_in_num": 81,
       "midi_num": 10,
       "ctrl_kind": {"OnOff": {"mode": "Raw"}},
+      "midi_kind": "Cc"
+    }},
+    {"Single": {
+      "name": "speedDialTouch",
+      "ctrl_in_num": 82,
+      "midi_num": 10,
+      "ctrl_kind": {"OnOff": {"mode": "ShortTouch"}},
       "midi_kind": "Cc"
     }}
   ]
